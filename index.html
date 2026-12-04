@@ -19,13 +19,18 @@
            margin-right: 6px; vertical-align: middle; }
     .grande { display: inline-block; text-align: center; padding: 24px 40px; }
     .cifra-grande { color: #E35205; font-size: 56px; font-weight: bold; }
+    .calor { border-collapse: separate; border-spacing: 3px; }
+    .calor th { color: #1D252D; padding: 6px 10px; font-size: 13px; }
+    .calor td { color: #FFFFFF; font-weight: bold; text-align: center;
+                padding: 10px 12px; border-radius: 6px; min-width: 56px; }
+    .calor td.vacia { background: #FFFFFF; color: #A0AEC0; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     </style>
 </head>
 <body>
 <h1>Radar de Ocupación UDLA</h1>
-<div class="fecha">Generado el 04-12-2026 15:57</div>
+<div class="fecha">Generado el 04-12-2026 16:03</div>
 <h2>Hojas del Excel</h2><div class="tarjetas">
         <div class="tarjeta">
           <h3>BDD_DW_HEC_HORARIOS_SALONES_UTL</h3>
@@ -56,8 +61,8 @@
 <h2>Calidad de los datos</h2><div class="tarjetas">
         <div class="tarjeta">
           <h3>Duplicados exactos</h3>
-          <div><span class="cifra">1</span> filas</div>
-          <div>0,1% del total (2.000)</div>
+          <div><span class="cifra">8</span> filas</div>
+          <div>0,4% del total (2.000)</div>
           <div class="semaforo"><span class="luz" style="background:#13612E"></span>Verde</div>
         </div>
         <div class="tarjeta">
@@ -84,6 +89,20 @@
           <div>6,2% del total (2.000)</div>
           <div class="semaforo"><span class="luz" style="background:#B82105"></span>Rojo</div>
         </div></div>
+
+    <h2>Ocupación</h2>
+    <div class="tarjeta">
+      <h3>Ocupación promedio por sede y periodo</h3>
+      <svg width="660" height="320" font-family="Calibri, Arial"><line x1="40" y1="260" x2="650" y2="260" stroke="#A0AEC0"/><rect x="60" y="97.0" width="34" height="163.0" rx="3" fill="#A0AEC0"/><text x="77.0" y="92.0" text-anchor="middle" font-size="12" fill="#1D252D">74,1%</text><rect x="98" y="93.0" width="34" height="167.0" rx="3" fill="#E35205"/><text x="115.0" y="88.0" text-anchor="middle" font-size="12" fill="#1D252D">75,9%</text><text x="96.0" y="280" text-anchor="middle" font-size="13" fill="#5A646E">Sede Oriente</text><rect x="180" y="106.9" width="34" height="153.1" rx="3" fill="#A0AEC0"/><text x="197.0" y="101.9" text-anchor="middle" font-size="12" fill="#1D252D">69,6%</text><rect x="218" y="105.3" width="34" height="154.7" rx="3" fill="#E35205"/><text x="235.0" y="100.3" text-anchor="middle" font-size="12" fill="#1D252D">70,3%</text><text x="216.0" y="280" text-anchor="middle" font-size="13" fill="#5A646E">Sede Centro</text><rect x="300" y="118.0" width="34" height="142.0" rx="3" fill="#A0AEC0"/><text x="317.0" y="113.0" text-anchor="middle" font-size="12" fill="#1D252D">64,6%</text><rect x="338" y="129.2" width="34" height="130.8" rx="3" fill="#E35205"/><text x="355.0" y="124.2" text-anchor="middle" font-size="12" fill="#1D252D">59,4%</text><text x="336.0" y="280" text-anchor="middle" font-size="13" fill="#5A646E">Sede Norte</text><rect x="420" y="135.2" width="34" height="124.8" rx="3" fill="#A0AEC0"/><text x="437.0" y="130.2" text-anchor="middle" font-size="12" fill="#1D252D">56,7%</text><rect x="458" y="118.3" width="34" height="141.7" rx="3" fill="#E35205"/><text x="475.0" y="113.3" text-anchor="middle" font-size="12" fill="#1D252D">64,4%</text><text x="456.0" y="280" text-anchor="middle" font-size="13" fill="#5A646E">Sede Costa</text><rect x="540" y="126.1" width="34" height="133.9" rx="3" fill="#A0AEC0"/><text x="557.0" y="121.1" text-anchor="middle" font-size="12" fill="#1D252D">60,9%</text><rect x="578" y="132.3" width="34" height="127.7" rx="3" fill="#E35205"/><text x="595.0" y="127.3" text-anchor="middle" font-size="12" fill="#1D252D">58,1%</text><text x="576.0" y="280" text-anchor="middle" font-size="13" fill="#5A646E">Sede Sur</text><rect x="40" y="295" width="14" height="14" rx="2" fill="#A0AEC0"/><text x="60" y="307" font-size="13" fill="#5A646E">202510</text><rect x="150" y="295" width="14" height="14" rx="2" fill="#E35205"/><text x="170" y="307" font-size="13" fill="#5A646E">202610</text></svg>
+      <div>Base: 1.170 filas aptas, con HSAL_INCLUIR = SI y ocupación calculable.</div>
+    </div>
+
+    <h2>Mapa de calor</h2>
+    <div class="tarjeta">
+      <h3>Ocupación promedio por día y bloque horario</h3>
+      <table class="calor"><tr><th></th><th>08:30</th><th>09:00</th><th>10:10</th><th>11:50</th><th>13:30</th><th>15:10</th><th>18:30</th><th>20:00</th></tr><tr><th>Lunes</th><td style="background:#B88D7D">61,8%</td><td class="vacia">–</td><td style="background:#D66429">74,3%</td><td style="background:#CC7144">70,1%</td><td style="background:#BE856D">64,1%</td><td style="background:#B59185">60,5%</td><td style="background:#CB7247">69,8%</td><td style="background:#B98C7B">62,0%</td></tr><tr><th>Martes</th><td style="background:#C87750">68,5%</td><td class="vacia">–</td><td style="background:#D86123">75,1%</td><td style="background:#D76226">74,6%</td><td style="background:#C87852">68,2%</td><td style="background:#C37D5D">66,4%</td><td style="background:#CE6F40">70,9%</td><td style="background:#CB7449">69,4%</td></tr><tr><th>Miércoles</th><td style="background:#CC7245">70,0%</td><td class="vacia">–</td><td style="background:#E35205">79,6%</td><td style="background:#D5652B">73,9%</td><td style="background:#C67955">67,6%</td><td style="background:#C77852">68,1%</td><td style="background:#CF6E3E">71,1%</td><td style="background:#C77853">67,9%</td></tr><tr><th>Jueves</th><td style="background:#BD866E">64,0%</td><td class="vacia">–</td><td style="background:#D5652C">73,8%</td><td style="background:#CD7043">70,4%</td><td style="background:#BF846A">64,6%</td><td style="background:#AF9995">58,1%</td><td style="background:#D36833">72,8%</td><td style="background:#BA8A77">62,7%</td></tr><tr><th>Viernes</th><td style="background:#B59286">60,4%</td><td style="background:#BD8770">63,7%</td><td style="background:#CB7348">69,6%</td><td style="background:#C08266">65,1%</td><td style="background:#B59286">60,3%</td><td style="background:#B59185">60,5%</td><td style="background:#C18063">65,6%</td><td style="background:#B19690">58,9%</td></tr><tr><th>Sábado</th><td class="vacia">–</td><td style="background:#B19792">58,6%</td><td class="vacia">–</td><td class="vacia">–</td><td class="vacia">–</td><td class="vacia">–</td><td style="background:#AD9D9D">57,0%</td><td style="background:#A0AEC0">51,7%</td></tr></table>
+      <p>Cada celda muestra la ocupación promedio de los salones (inscritos / capacidad) según el día y la hora de inicio del bloque; más naranjo significa más lleno. La mayor ocupación está el miércoles a las 10:10 (79,6%) y la menor el sábado a las 20:00 (51,7%).</p>
+    </div>
 <div class="pie">Elaborado con apoyo de IA (Claude). Revisado por: ____ · Datos ficticios de capacitación</div>
 </body>
 </html>

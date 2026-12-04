@@ -41,6 +41,11 @@ def estilos():
            margin-right: 6px; vertical-align: middle; }
     .grande { display: inline-block; text-align: center; padding: 24px 40px; }
     .cifra-grande { color: #E35205; font-size: 56px; font-weight: bold; }
+    .calor { border-collapse: separate; border-spacing: 3px; }
+    .calor th { color: #1D252D; padding: 6px 10px; font-size: 13px; }
+    .calor td { color: #FFFFFF; font-weight: bold; text-align: center;
+                padding: 10px 12px; border-radius: 6px; min-width: 56px; }
+    .calor td.vacia { background: #FFFFFF; color: #A0AEC0; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     """
@@ -80,7 +85,8 @@ def marcas_calidad(horarios):
     inscritos = horarios["HSAL_INSCRITOS_SALON"]
     return {
         # Repeticiones de filas idénticas (no cuenta la primera aparición)
-        "Duplicados exactos": horarios.duplicated(),
+        # Se ignora la columna 'apta' (no viene del Excel) para comparar filas
+        "Duplicados exactos": horarios.drop(columns="apta", errors="ignore").duplicated(),
         "Capacidad igual a 0": capacidad == 0,
         # Solo salones con capacidad > 0 (los de 0 tienen su propia regla)
         "Inscritos sobre la capacidad": (capacidad > 0) & (inscritos > capacidad),
@@ -141,6 +147,139 @@ def seccion_calidad(horarios, salones):
     return f'<h2>Calidad de los datos</h2><div class="tarjetas">{tarjetas}</div>'
 
 
+def filas_ocupacion(horarios, sedes):
+    """Filas aptas, con HSAL_INCLUIR = SI y % de ocupación numérico.
+    Agrega la ocupación (inscritos / capacidad) y el nombre de sede de DW_DIM_SEDE."""
+    capacidad = horarios["Capacidad del Salon"]
+    datos = horarios.copy()
+    # Vacío si la capacidad es 0 o no existe
+    datos["ocupacion"] = datos["HSAL_INSCRITOS_SALON"] / capacidad.where(capacidad > 0)
+    datos = datos[datos["apta"] & (datos["HSAL_INCLUIR"] == "SI") & datos["ocupacion"].notna()]
+    return datos.merge(sedes[["SEDE_COD", "SEDE_DESC"]], on="SEDE_COD", how="left")
+
+
+def grafico_barras_sede(datos):
+    """Gráfico de barras SVG: ocupación promedio por sede, una barra por periodo."""
+    tabla = datos.pivot_table(index="SEDE_DESC", columns="PACA_COD",
+                              values="ocupacion", aggfunc="mean")
+    # Orden de mayor a menor según la ocupación promedio de la sede (ambos periodos)
+    orden = datos.groupby("SEDE_DESC")["ocupacion"].mean().sort_values(ascending=False).index
+    tabla = tabla.loc[orden]
+    periodos = list(tabla.columns)
+    colores = {periodos[0]: "#A0AEC0", periodos[-1]: "#E35205"}
+
+    alto_util, base_y, izquierda = 220, 260, 40
+    ancho_barra, separacion, ancho_grupo = 34, 4, 120
+    maximo = max(1.0, tabla.max().max())
+    ancho_total = izquierda + ancho_grupo * len(tabla) + 20
+    svg = [f'<svg width="{ancho_total}" height="320" font-family="Calibri, Arial">']
+    svg.append(f'<line x1="{izquierda}" y1="{base_y}" x2="{ancho_total - 10}" '
+               f'y2="{base_y}" stroke="#A0AEC0"/>')
+
+    for i, (sede, fila) in enumerate(tabla.iterrows()):
+        x_grupo = izquierda + i * ancho_grupo + 20
+        for j, periodo in enumerate(periodos):
+            valor = fila[periodo]
+            if pd.isna(valor):
+                continue
+            alto = valor / maximo * alto_util
+            x = x_grupo + j * (ancho_barra + separacion)
+            svg.append(f'<rect x="{x}" y="{base_y - alto:.1f}" width="{ancho_barra}" '
+                       f'height="{alto:.1f}" rx="3" fill="{colores[periodo]}"/>')
+            svg.append(f'<text x="{x + ancho_barra / 2}" y="{base_y - alto - 5:.1f}" '
+                       f'text-anchor="middle" font-size="12" fill="#1D252D">'
+                       f'{formato_pct(valor)}</text>')
+        centro = x_grupo + ancho_barra + separacion / 2
+        svg.append(f'<text x="{centro}" y="{base_y + 20}" text-anchor="middle" '
+                   f'font-size="13" fill="#5A646E">{escape(sede)}</text>')
+
+    # Leyenda
+    for j, periodo in enumerate(periodos):
+        x = izquierda + j * 110
+        svg.append(f'<rect x="{x}" y="295" width="14" height="14" rx="2" fill="{colores[periodo]}"/>')
+        svg.append(f'<text x="{x + 20}" y="307" font-size="13" fill="#5A646E">{periodo}</text>')
+    svg.append("</svg>")
+    return "".join(svg)
+
+
+def seccion_ocupacion(horarios, sedes):
+    """Sección Ocupación con el gráfico por sede."""
+    datos = filas_ocupacion(horarios, sedes)
+    return f"""
+    <h2>Ocupación</h2>
+    <div class="tarjeta">
+      <h3>Ocupación promedio por sede y periodo</h3>
+      {grafico_barras_sede(datos)}
+      <div>Base: {formato_cl(len(datos))} filas aptas, con HSAL_INCLUIR = SI y ocupación calculable.</div>
+    </div>"""
+
+
+DIAS = ["LUN", "MAR", "MIE", "JUE", "VIE", "SAB"]
+NOMBRES_DIA = {"LUN": "Lunes", "MAR": "Martes", "MIE": "Miércoles",
+               "JUE": "Jueves", "VIE": "Viernes", "SAB": "Sábado"}
+
+
+def hora_inicio(valor):
+    """Convierte 830 / 1330 / "13:30" a texto "08:30". Vacío si no hay hora."""
+    if pd.isna(valor):
+        return None
+    texto = str(valor).strip()
+    if ":" in texto:
+        horas, minutos = texto.split(":")[:2]
+    else:
+        numero = int(float(texto))
+        horas, minutos = numero // 100, numero % 100
+    return f"{int(horas):02d}:{int(minutos):02d}"
+
+
+def color_calor(proporcion):
+    """Mezcla del gris #A0AEC0 (0) al naranjo #E35205 (1)."""
+    gris, naranjo = (0xA0, 0xAE, 0xC0), (0xE3, 0x52, 0x05)
+    rgb = [round(g + (n - g) * proporcion) for g, n in zip(gris, naranjo)]
+    return "#{:02X}{:02X}{:02X}".format(*rgb)
+
+
+def seccion_mapa_calor(horarios, sedes):
+    """Mapa de calor: ocupación promedio por día (filas) y bloque horario (columnas)."""
+    datos = filas_ocupacion(horarios, sedes)
+    datos["bloque"] = datos["HSAL_HORA_INI"].map(hora_inicio)
+    tabla = datos.pivot_table(index="HSAL_DIA", columns="bloque",
+                              values="ocupacion", aggfunc="mean")
+    tabla = tabla.reindex(index=[d for d in DIAS if d in tabla.index],
+                          columns=sorted(tabla.columns))  # "08:30" < "13:30" ordena bien
+    minimo, maximo = tabla.min().min(), tabla.max().max()
+
+    encabezado = "".join(f"<th>{bloque}</th>" for bloque in tabla.columns)
+    filas = ""
+    for dia, fila in tabla.iterrows():
+        celdas = ""
+        for valor in fila:
+            if pd.isna(valor):
+                celdas += '<td class="vacia">–</td>'
+            else:
+                proporcion = (valor - minimo) / (maximo - minimo)
+                celdas += (f'<td style="background:{color_calor(proporcion)}">'
+                           f"{formato_pct(valor)}</td>")
+        filas += f"<tr><th>{NOMBRES_DIA[dia]}</th>{celdas}</tr>"
+
+    # Frases explicativas calculadas desde la tabla
+    dia_max, bloque_max = tabla.stack().idxmax()
+    dia_min, bloque_min = tabla.stack().idxmin()
+    texto = (f"Cada celda muestra la ocupación promedio de los salones (inscritos / capacidad) "
+             f"según el día y la hora de inicio del bloque; más naranjo significa más lleno. "
+             f"La mayor ocupación está el {NOMBRES_DIA[dia_max].lower()} a las {bloque_max} "
+             f"({formato_pct(tabla.loc[dia_max, bloque_max])}) y la menor el "
+             f"{NOMBRES_DIA[dia_min].lower()} a las {bloque_min} "
+             f"({formato_pct(tabla.loc[dia_min, bloque_min])}).")
+    return f"""
+    <h2>Mapa de calor</h2>
+    <div class="tarjeta">
+      <h3>Ocupación promedio por día y bloque horario</h3>
+      <table class="calor"><tr><th></th>{encabezado}</tr>{filas}</table>
+      <p>{texto}</p>
+    </div>"""
+
+
 def pie_pagina():
     return ('<div class="pie">Elaborado con apoyo de IA (Claude). Revisado por: ____ '
             "· Datos ficticios de capacitación</div>")
@@ -164,6 +303,8 @@ def armar_pagina(hojas):
 {seccion_hojas(hojas)}
 {seccion_aptas(horarios)}
 {seccion_calidad(horarios, salones)}
+{seccion_ocupacion(horarios, hojas["DW_DIM_SEDE"])}
+{seccion_mapa_calor(horarios, hojas["DW_DIM_SEDE"])}
 {pie_pagina()}
 </body>
 </html>"""
