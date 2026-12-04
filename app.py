@@ -7,6 +7,8 @@ from html import escape
 from pathlib import Path
 
 import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
 
 CARPETA = Path(__file__).parent
 RUTA_EXCEL = CARPETA / "datos" / "Horarios_salones_PRUEBA_datos_ficticios.xlsx"
@@ -67,6 +69,11 @@ def seccion_hojas(hojas):
           <div><span class="cifra">{formato_cl(columnas)}</span> columnas</div>
         </div>"""
     return f'<h2>Hojas del Excel</h2><div class="tarjetas">{tarjetas}</div>'
+
+
+def formato_dec(valor):
+    """Número con un decimal y coma (21.3 -> 21,3)."""
+    return f"{valor:.1f}".replace(".", ",")
 
 
 def formato_pct(valor):
@@ -308,9 +315,95 @@ def perfil_salones(horarios):
     return perfil.sort_values("secciones", ascending=False)
 
 
-def seccion_perfil_salones(horarios):
-    """Tabla con el perfil de cada salón."""
-    perfil = perfil_salones(horarios)
+VARIABLES = ["secciones", "capacidad", "ocupacion", "pct_manana",
+             "pct_tarde", "pct_noche", "pct_sabado"]
+# Nombres propuestos por Claude a partir del promedio de cada grupo (validar con el equipo)
+NOMBRES_GRUPO = {1: "Nocturnos y sabatinos", 2: "Grandes de mañana",
+                 3: "Diurnos de semana", 4: "Más usados y llenos"}
+COLORES_GRUPO = {1: "#1D252D", 2: "#A0AEC0", 3: "#8C4A2F", 4: "#E35205"}
+
+
+def agregar_grupos(perfil):
+    """Estandariza las 7 variables y agrupa los salones con K-means (4 grupos)."""
+    escaladas = StandardScaler().fit_transform(perfil[VARIABLES])
+    modelo = KMeans(n_clusters=4, random_state=42, n_init=10)
+    perfil = perfil.copy()
+    perfil["grupo"] = modelo.fit_predict(escaladas) + 1  # grupos 1 a 4
+    return perfil
+
+
+def grafico_puntos(perfil):
+    """Gráfico de puntos SVG: ocupación promedio (X) vs. secciones (Y), color por grupo."""
+    ancho, alto, margen = 640, 360, 50
+    x_min, x_max = perfil["ocupacion"].min() - 0.02, perfil["ocupacion"].max() + 0.02
+    y_max = perfil["secciones"].max() + 5
+
+    def x_de(valor):
+        return margen + (valor - x_min) / (x_max - x_min) * (ancho - 2 * margen)
+
+    def y_de(valor):
+        return alto - margen - valor / y_max * (alto - 2 * margen)
+
+    svg = [f'<svg width="{ancho + 200}" height="{alto}" font-family="Calibri, Arial">']
+    # Ejes
+    svg.append(f'<line x1="{margen}" y1="{alto - margen}" x2="{ancho - margen}" '
+               f'y2="{alto - margen}" stroke="#A0AEC0"/>')
+    svg.append(f'<line x1="{margen}" y1="{margen}" x2="{margen}" y2="{alto - margen}" '
+               f'stroke="#A0AEC0"/>')
+    for paso in range(0, 6):
+        valor = x_min + paso * (x_max - x_min) / 5
+        svg.append(f'<text x="{x_de(valor):.1f}" y="{alto - margen + 18}" text-anchor="middle" '
+                   f'font-size="11" fill="#5A646E">{formato_pct(valor)}</text>')
+        secciones = round(paso * y_max / 5)
+        svg.append(f'<text x="{margen - 8}" y="{y_de(secciones) + 4:.1f}" text-anchor="end" '
+                   f'font-size="11" fill="#5A646E">{secciones}</text>')
+    svg.append(f'<text x="{ancho / 2}" y="{alto - 8}" text-anchor="middle" font-size="13" '
+               f'fill="#1D252D">Ocupación promedio</text>')
+    svg.append(f'<text x="14" y="{alto / 2}" text-anchor="middle" font-size="13" fill="#1D252D" '
+               f'transform="rotate(-90 14 {alto / 2})">Secciones</text>')
+    # Puntos
+    for salon, fila in perfil.iterrows():
+        svg.append(f'<circle cx="{x_de(fila["ocupacion"]):.1f}" cy="{y_de(fila["secciones"]):.1f}" '
+                   f'r="6" fill="{COLORES_GRUPO[int(fila["grupo"])]}" fill-opacity="0.85">'
+                   f'<title>{escape(str(salon))} · grupo {int(fila["grupo"])}</title></circle>')
+    # Leyenda
+    for i, (grupo, nombre) in enumerate(NOMBRES_GRUPO.items()):
+        y = margen + i * 24
+        svg.append(f'<circle cx="{ancho + 10}" cy="{y}" r="6" fill="{COLORES_GRUPO[grupo]}"/>')
+        svg.append(f'<text x="{ancho + 22}" y="{y + 4}" font-size="13" fill="#5A646E">'
+                   f'{grupo}. {nombre}</text>')
+    svg.append("</svg>")
+    return "".join(svg)
+
+
+def seccion_cluster(perfil):
+    """Gráfico de puntos y una tarjeta por grupo con sus promedios."""
+    promedios = perfil.groupby("grupo")[VARIABLES].mean()
+    tarjetas = ""
+    for grupo, fila in promedios.iterrows():
+        cantidad = (perfil["grupo"] == grupo).sum()
+        tarjetas += f"""
+        <div class="tarjeta" style="border-top: 6px solid {COLORES_GRUPO[grupo]}">
+          <h3>Grupo {grupo} · {NOMBRES_GRUPO[grupo]}</h3>
+          <div><span class="cifra">{formato_cl(cantidad)}</span> salones</div>
+          <div>Secciones: {formato_dec(fila['secciones'])}</div>
+          <div>Capacidad: {formato_dec(fila['capacidad'])}</div>
+          <div>Ocupación: {formato_pct(fila['ocupacion'])}</div>
+          <div>Mañana: {formato_pct(fila['pct_manana'])} · Tarde: {formato_pct(fila['pct_tarde'])}</div>
+          <div>Noche: {formato_pct(fila['pct_noche'])} · Sábado: {formato_pct(fila['pct_sabado'])}</div>
+        </div>"""
+    return f"""
+    <h2>Clúster de salones</h2>
+    <div class="tarjeta">
+      <h3>Ocupación promedio vs. secciones (K-means, 4 grupos)</h3>
+      {grafico_puntos(perfil)}
+    </div>
+    <div class="tarjetas" style="margin-top:16px">{tarjetas}</div>
+    <p>Nombres propuestos por Claude. Validar con el equipo.</p>"""
+
+
+def seccion_perfil_salones(perfil):
+    """Tabla con el perfil de cada salón y su grupo."""
     filas = ""
     for salon, fila in perfil.iterrows():
         filas += (f"<tr><td>{escape(str(salon))}</td>"
@@ -320,7 +413,8 @@ def seccion_perfil_salones(horarios):
                   f"<td>{formato_pct(fila['pct_manana'])}</td>"
                   f"<td>{formato_pct(fila['pct_tarde'])}</td>"
                   f"<td>{formato_pct(fila['pct_noche'])}</td>"
-                  f"<td>{formato_pct(fila['pct_sabado'])}</td></tr>")
+                  f"<td>{formato_pct(fila['pct_sabado'])}</td>"
+                  f"<td>{int(fila['grupo'])}. {NOMBRES_GRUPO[int(fila['grupo'])]}</td></tr>")
     return f"""
     <h2>Perfil de salones</h2>
     <div class="tarjeta">
@@ -328,7 +422,7 @@ def seccion_perfil_salones(horarios):
       <table class="perfil">
         <tr><th>Salón</th><th>Secciones</th><th>Capacidad</th><th>Ocupación promedio</th>
             <th>% mañana<br>(antes 13:00)</th><th>% tarde<br>(13:00–18:29)</th>
-            <th>% noche<br>(18:30 o después)</th><th>% sábado</th></tr>
+            <th>% noche<br>(18:30 o después)</th><th>% sábado</th><th>Grupo</th></tr>
         {filas}
       </table>
     </div>"""
@@ -344,6 +438,7 @@ def armar_pagina(hojas):
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M")
     salones = hojas["DW_DIM_SALON"]
     horarios = marcar_aptas(hojas["BDD_DW_HEC_HORARIOS_SALONES_UTL"], salones)
+    perfil = agregar_grupos(perfil_salones(horarios))
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -359,7 +454,8 @@ def armar_pagina(hojas):
 {seccion_calidad(horarios, salones)}
 {seccion_ocupacion(horarios, hojas["DW_DIM_SEDE"])}
 {seccion_mapa_calor(horarios, hojas["DW_DIM_SEDE"])}
-{seccion_perfil_salones(horarios)}
+{seccion_cluster(perfil)}
+{seccion_perfil_salones(perfil)}
 {pie_pagina()}
 </body>
 </html>"""
