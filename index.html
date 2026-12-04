@@ -17,13 +17,15 @@
     .semaforo { margin-top: 8px; font-weight: bold; color: #1D252D; }
     .luz { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
            margin-right: 6px; vertical-align: middle; }
+    .grande { display: inline-block; text-align: center; padding: 24px 40px; }
+    .cifra-grande { color: #E35205; font-size: 56px; font-weight: bold; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     </style>
 </head>
 <body>
 <h1>Radar de Ocupación UDLA</h1>
-<div class="fecha">Generado el 04-12-2026 15:45</div>
+<div class="fecha">Generado el 04-12-2026 15:57</div>
 <h2>Hojas del Excel</h2><div class="tarjetas">
         <div class="tarjeta">
           <h3>BDD_DW_HEC_HORARIOS_SALONES_UTL</h3>
@@ -45,11 +47,17 @@
           <div><span class="cifra">10</span> filas</div>
           <div><span class="cifra">6</span> columnas</div>
         </div></div>
+
+    <h2>Filas aptas para el análisis</h2>
+    <div class="tarjeta grande">
+      <div class="cifra-grande">79,0%</div>
+      <div>1.581 filas aptas de 2.000</div>
+    </div>
 <h2>Calidad de los datos</h2><div class="tarjetas">
         <div class="tarjeta">
           <h3>Duplicados exactos</h3>
-          <div><span class="cifra">8</span> filas</div>
-          <div>0,4% del total (2.000)</div>
+          <div><span class="cifra">1</span> filas</div>
+          <div>0,1% del total (2.000)</div>
           <div class="semaforo"><span class="luz" style="background:#13612E"></span>Verde</div>
         </div>
         <div class="tarjeta">
@@ -68,6 +76,12 @@
           <h3>Sin carrera asignada</h3>
           <div><span class="cifra">190</span> filas</div>
           <div>9,5% del total (2.000)</div>
+          <div class="semaforo"><span class="luz" style="background:#B82105"></span>Rojo</div>
+        </div>
+        <div class="tarjeta">
+          <h3>Salón inexistente en DW_DIM_SALON</h3>
+          <div><span class="cifra">125</span> filas</div>
+          <div>6,2% del total (2.000)</div>
           <div class="semaforo"><span class="luz" style="background:#B82105"></span>Rojo</div>
         </div></div>
 <div class="pie">Elaborado con apoyo de IA (Claude). Revisado por: ____ · Datos ficticios de capacitación</div>

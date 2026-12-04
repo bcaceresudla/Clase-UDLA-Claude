@@ -39,6 +39,8 @@ def estilos():
     .semaforo { margin-top: 8px; font-weight: bold; color: #1D252D; }
     .luz { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
            margin-right: 6px; vertical-align: middle; }
+    .grande { display: inline-block; text-align: center; padding: 24px 40px; }
+    .cifra-grande { color: #E35205; font-size: 56px; font-weight: bold; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     """
@@ -72,25 +74,61 @@ def color_semaforo(proporcion):
     return "#B82105", "Rojo"
 
 
-def reglas_calidad(horarios):
-    """Cuenta las filas afectadas por cada regla de calidad."""
+def marcas_calidad(horarios):
+    """Marca (True/False) qué filas fallan cada regla de calidad."""
     capacidad = horarios["Capacidad del Salon"]
     inscritos = horarios["HSAL_INSCRITOS_SALON"]
     return {
         # Repeticiones de filas idénticas (no cuenta la primera aparición)
-        "Duplicados exactos": horarios.duplicated().sum(),
-        "Capacidad igual a 0": (capacidad == 0).sum(),
+        "Duplicados exactos": horarios.duplicated(),
+        "Capacidad igual a 0": capacidad == 0,
         # Solo salones con capacidad > 0 (los de 0 tienen su propia regla)
-        "Inscritos sobre la capacidad": ((capacidad > 0) & (inscritos > capacidad)).sum(),
-        "Sin carrera asignada": horarios["Cod Carreras"].isna().sum(),
+        "Inscritos sobre la capacidad": (capacidad > 0) & (inscritos > capacidad),
+        "Sin carrera asignada": horarios["Cod Carreras"].isna(),
     }
 
 
-def seccion_calidad(horarios):
-    """Cuatro tarjetas con filas afectadas, % del total y semáforo."""
+def reglas_calidad(horarios):
+    """Cuenta las filas afectadas por cada regla de calidad."""
+    return {regla: marca.sum() for regla, marca in marcas_calidad(horarios).items()}
+
+
+def salon_inexistente(horarios, salones):
+    """True si la fila tiene un SALO_COD que no está en DW_DIM_SALON.
+    Un SALO_COD vacío (clase a distancia) no cuenta como inexistente."""
+    codigo = horarios["SALO_COD"]
+    return codigo.notna() & ~codigo.isin(salones["SALO_COD"])
+
+
+def marcar_aptas(horarios, salones):
+    """Agrega la columna 'apta': no falla ninguna regla y su salón existe."""
+    falla = salon_inexistente(horarios, salones)
+    for marca in marcas_calidad(horarios).values():
+        falla = falla | marca
+    horarios = horarios.copy()
+    horarios["apta"] = ~falla
+    return horarios
+
+
+def seccion_aptas(horarios):
+    """Indicador grande con el % de filas aptas."""
     total = len(horarios)
+    aptas = horarios["apta"].sum()
+    return f"""
+    <h2>Filas aptas para el análisis</h2>
+    <div class="tarjeta grande">
+      <div class="cifra-grande">{formato_pct(aptas / total)}</div>
+      <div>{formato_cl(aptas)} filas aptas de {formato_cl(total)}</div>
+    </div>"""
+
+
+def seccion_calidad(horarios, salones):
+    """Tarjetas con filas afectadas, % del total y semáforo."""
+    total = len(horarios)
+    conteos = reglas_calidad(horarios)
+    conteos["Salón inexistente en DW_DIM_SALON"] = salon_inexistente(horarios, salones).sum()
     tarjetas = ""
-    for regla, afectadas in reglas_calidad(horarios).items():
+    for regla, afectadas in conteos.items():
         proporcion = afectadas / total
         color, etiqueta = color_semaforo(proporcion)
         tarjetas += f"""
@@ -111,6 +149,8 @@ def pie_pagina():
 def armar_pagina(hojas):
     """Junta todas las secciones en un solo HTML."""
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M")
+    salones = hojas["DW_DIM_SALON"]
+    horarios = marcar_aptas(hojas["BDD_DW_HEC_HORARIOS_SALONES_UTL"], salones)
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -122,7 +162,8 @@ def armar_pagina(hojas):
 <h1>Radar de Ocupación UDLA</h1>
 <div class="fecha">Generado el {fecha}</div>
 {seccion_hojas(hojas)}
-{seccion_calidad(hojas["BDD_DW_HEC_HORARIOS_SALONES_UTL"])}
+{seccion_aptas(horarios)}
+{seccion_calidad(horarios, salones)}
 {pie_pagina()}
 </body>
 </html>"""
