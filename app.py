@@ -46,6 +46,10 @@ def estilos():
     .calor td { color: #FFFFFF; font-weight: bold; text-align: center;
                 padding: 10px 12px; border-radius: 6px; min-width: 56px; }
     .calor td.vacia { background: #FFFFFF; color: #A0AEC0; }
+    .perfil { border-collapse: collapse; font-size: 13px; background: #FFFFFF; }
+    .perfil th { background: #1D252D; color: #FFFFFF; padding: 6px 10px; }
+    .perfil td { padding: 4px 10px; text-align: right; border-bottom: 1px solid #FBEAE0; }
+    .perfil td:first-child { text-align: left; font-weight: bold; color: #1D252D; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     """
@@ -280,6 +284,56 @@ def seccion_mapa_calor(horarios, sedes):
     </div>"""
 
 
+def perfil_salones(horarios):
+    """Una fila por salón: secciones, capacidad, ocupación y % por franja horaria.
+    Usa filas aptas con % de ocupación numérico."""
+    capacidad = horarios["Capacidad del Salon"]
+    datos = horarios.copy()
+    datos["ocupacion"] = datos["HSAL_INSCRITOS_SALON"] / capacidad.where(capacidad > 0)
+    datos = datos[datos["apta"] & datos["ocupacion"].notna()]
+    hora = datos["HSAL_HORA_INI"].map(hora_inicio)  # "08:30": el texto ordena como la hora
+    datos["manana"] = hora < "13:00"
+    datos["tarde"] = (hora >= "13:00") & (hora < "18:30")
+    datos["noche"] = hora >= "18:30"
+    datos["sabado"] = datos["HSAL_DIA"] == "SAB"
+    perfil = datos.groupby("SALO_COD").agg(
+        secciones=("ocupacion", "size"),
+        capacidad=("Capacidad del Salon", "max"),
+        ocupacion=("ocupacion", "mean"),
+        pct_manana=("manana", "mean"),
+        pct_tarde=("tarde", "mean"),
+        pct_noche=("noche", "mean"),
+        pct_sabado=("sabado", "mean"),
+    )
+    return perfil.sort_values("secciones", ascending=False)
+
+
+def seccion_perfil_salones(horarios):
+    """Tabla con el perfil de cada salón."""
+    perfil = perfil_salones(horarios)
+    filas = ""
+    for salon, fila in perfil.iterrows():
+        filas += (f"<tr><td>{escape(str(salon))}</td>"
+                  f"<td>{formato_cl(fila['secciones'])}</td>"
+                  f"<td>{formato_cl(fila['capacidad'])}</td>"
+                  f"<td>{formato_pct(fila['ocupacion'])}</td>"
+                  f"<td>{formato_pct(fila['pct_manana'])}</td>"
+                  f"<td>{formato_pct(fila['pct_tarde'])}</td>"
+                  f"<td>{formato_pct(fila['pct_noche'])}</td>"
+                  f"<td>{formato_pct(fila['pct_sabado'])}</td></tr>")
+    return f"""
+    <h2>Perfil de salones</h2>
+    <div class="tarjeta">
+      <h3>{formato_cl(len(perfil))} salones · filas aptas con ocupación calculable</h3>
+      <table class="perfil">
+        <tr><th>Salón</th><th>Secciones</th><th>Capacidad</th><th>Ocupación promedio</th>
+            <th>% mañana<br>(antes 13:00)</th><th>% tarde<br>(13:00–18:29)</th>
+            <th>% noche<br>(18:30 o después)</th><th>% sábado</th></tr>
+        {filas}
+      </table>
+    </div>"""
+
+
 def pie_pagina():
     return ('<div class="pie">Elaborado con apoyo de IA (Claude). Revisado por: ____ '
             "· Datos ficticios de capacitación</div>")
@@ -305,6 +359,7 @@ def armar_pagina(hojas):
 {seccion_calidad(horarios, salones)}
 {seccion_ocupacion(horarios, hojas["DW_DIM_SEDE"])}
 {seccion_mapa_calor(horarios, hojas["DW_DIM_SEDE"])}
+{seccion_perfil_salones(horarios)}
 {pie_pagina()}
 </body>
 </html>"""
