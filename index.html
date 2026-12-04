@@ -14,13 +14,16 @@
                box-shadow: 0 2px 6px rgba(0,0,0,0.08); min-width: 220px; }
     .tarjeta h3 { color: #1D252D; margin: 0 0 8px 0; font-size: 15px; }
     .cifra { color: #E35205; font-size: 28px; font-weight: bold; }
+    .semaforo { margin-top: 8px; font-weight: bold; color: #1D252D; }
+    .luz { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+           margin-right: 6px; vertical-align: middle; }
     .pie { margin-top: 40px; padding-top: 12px; border-top: 1px solid #A0AEC0;
            font-size: 13px; color: #5A646E; }
     </style>
 </head>
 <body>
 <h1>Radar de Ocupación UDLA</h1>
-<div class="fecha">Generado el 04-12-2026 15:39</div>
+<div class="fecha">Generado el 04-12-2026 15:45</div>
 <h2>Hojas del Excel</h2><div class="tarjetas">
         <div class="tarjeta">
           <h3>BDD_DW_HEC_HORARIOS_SALONES_UTL</h3>
@@ -41,6 +44,31 @@
           <h3>DW_DIM_CARRERA</h3>
           <div><span class="cifra">10</span> filas</div>
           <div><span class="cifra">6</span> columnas</div>
+        </div></div>
+<h2>Calidad de los datos</h2><div class="tarjetas">
+        <div class="tarjeta">
+          <h3>Duplicados exactos</h3>
+          <div><span class="cifra">8</span> filas</div>
+          <div>0,4% del total (2.000)</div>
+          <div class="semaforo"><span class="luz" style="background:#13612E"></span>Verde</div>
+        </div>
+        <div class="tarjeta">
+          <h3>Capacidad igual a 0</h3>
+          <div><span class="cifra">46</span> filas</div>
+          <div>2,3% del total (2.000)</div>
+          <div class="semaforo"><span class="luz" style="background:#D9A400"></span>Amarillo</div>
+        </div>
+        <div class="tarjeta">
+          <h3>Inscritos sobre la capacidad</h3>
+          <div><span class="cifra">76</span> filas</div>
+          <div>3,8% del total (2.000)</div>
+          <div class="semaforo"><span class="luz" style="background:#D9A400"></span>Amarillo</div>
+        </div>
+        <div class="tarjeta">
+          <h3>Sin carrera asignada</h3>
+          <div><span class="cifra">190</span> filas</div>
+          <div>9,5% del total (2.000)</div>
+          <div class="semaforo"><span class="luz" style="background:#B82105"></span>Rojo</div>
         </div></div>
 <div class="pie">Elaborado con apoyo de IA (Claude). Revisado por: ____ · Datos ficticios de capacitación</div>
 </body>
